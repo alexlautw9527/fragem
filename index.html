@@ -176,10 +176,7 @@
     function LockedContentBlock({ hint, price, onUnlock, isUnlocked, lockedContent }) {
       if (isUnlocked) {
         return (
-          <div className="my-12 animate-in">
-            <div className="flex items-center gap-2 text-muted text-sm mb-6">
-              <span>Unlocked</span>
-            </div>
+          <div className="my-12 animate-in border-l border-line pl-6">
             <div
               className="prose prose-gray max-w-none"
               dangerouslySetInnerHTML={{ __html: lockedContent }}
@@ -268,7 +265,9 @@
             {/* Ending */}
             <div className="mt-12 pt-8 border-t border-line">
               <h2 className="font-serif text-2xl mb-4">結語</h2>
-              <p className="text-muted leading-relaxed">架構設計沒有銀彈，但有一些經過驗證的原則可以遵循。希望這篇文章能給你一些啟發。</p>
+              <p className="mb-4 leading-relaxed">動能策略不是聖杯。它會在盤整市場中被反覆止損，會在快速反轉時錯過最佳進場點。沒有任何策略能在所有市況下都表現優異。</p>
+              <p className="mb-4 leading-relaxed">但它的價值在於紀律。當市場恐慌時，它告訴你該出場；當趨勢確立時，它讓你留在場內。這種機械式的執行，恰恰是多數投資人最缺乏的。</p>
+              <p className="text-muted leading-relaxed">最好的策略，是你能堅持執行的策略。</p>
             </div>
           </article>
 
