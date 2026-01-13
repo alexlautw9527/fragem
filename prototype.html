@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fragem</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['DM Serif Display', 'serif'],
+            sans: ['DM Sans', 'sans-serif'],
+          },
+          colors: {
+            ink: '#1a1a1a',
+            paper: '#fafafa',
+            muted: '#737373',
+            line: '#e5e5e5',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'DM Sans', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .locked-blur {
+      filter: blur(8px);
+      user-select: none;
+      pointer-events: none;
+    }
+    .fade-mask {
+      mask-image: linear-gradient(to bottom, black 0%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, black 0%, transparent 100%);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in {
+      animation: fadeIn 0.4s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-paper text-ink">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState } = React;
+
+    // Mock Data
+    const mockArticle = {
+      id: 1,
+      title: "動能交易的本質",
+      subtitle: "一個簡單但有效的策略框架",
+      author: {
+        name: "Alex Chen",
+        bio: "10 年量化交易經驗"
+      },
+      price: 99,
+      unlockCount: 234,
+      createdAt: "2024.01.10",
+      publicContent: `
+        <p class="mb-6 leading-relaxed">動能交易的核心假設是：過去表現強勢的資產，在未來一段時間內傾向於繼續強勢。這不是玄學，而是有學術研究支持的市場現象。</p>
+        <p class="mb-6 leading-relaxed">Jegadeesh 和 Titman 在 1993 年的經典論文中，首次系統性地證明了動能效應的存在。此後數十年的研究持續驗證這個現象在不同市場、不同資產類別中的穩健性。</p>
+        <h2 class="font-serif text-2xl mt-12 mb-4">為什麼動能策略有效？</h2>
+        <p class="mb-6 leading-relaxed">動能效應的存在，本質上反映了市場參與者的行為偏誤。投資人對新資訊的反應往往是漸進的，而非一次到位。這種「反應不足」創造了趨勢延續的空間。</p>
+        <p class="mb-6 leading-relaxed">理解這點很重要：動能策略賺的是行為金融學的錢，而不是預測未來的錢。</p>
+        <ul class="mb-6 space-y-2 text-muted">
+          <li>— 資訊擴散需要時間</li>
+          <li>— 投資人存在錨定效應</li>
+          <li>— 機構資金進出有慣性</li>
+        </ul>
+      `,
+      lockedContent: `
+        <h2 class="font-serif text-2xl mt-8 mb-4">核心策略邏輯</h2>
+        <p class="mb-6 leading-relaxed">經過多年實測，我發現最穩健的動能指標其實非常簡單：</p>
+        <div class="bg-ink text-paper p-4 sm:p-6 rounded mb-6 font-mono text-sm">
+          <p class="text-paper/60 mb-2"># 進場條件</p>
+          <p>Price > SMA(200) → 持有</p>
+          <p class="mt-4 text-paper/60 mb-2"># 出場條件</p>
+          <p>Price < SMA(200) → 清倉</p>
+        </div>
+        <p class="mb-6 leading-relaxed">就這麼簡單。當價格站上 200 日均線時持有，跌破時出場。不需要複雜的多因子模型，不需要機器學習，不需要高頻數據。</p>
+        <h3 class="font-medium mt-8 mb-4">為什麼是 SMA200？</h3>
+        <ol class="space-y-3 text-muted">
+          <li><span class="text-ink font-medium">1.</span> 200 日約等於一年的交易日，過濾掉短期雜訊</li>
+          <li><span class="text-ink font-medium">2.</span> 機構投資人普遍關注這條線，形成自我實現</li>
+          <li><span class="text-ink font-medium">3.</span> 簡單意味著穩健，參數越少越不容易過擬合</li>
+        </ol>
+        <h3 class="font-medium mt-8 mb-4">回測績效</h3>
+        <div class="border border-line rounded overflow-hidden mb-6">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="border-b border-line bg-paper">
+                <th class="p-3 text-left font-medium">指標</th>
+                <th class="p-3 text-left font-medium">SMA200 策略</th>
+                <th class="p-3 text-left font-medium">買入持有</th>
+              </tr>
+            </thead>
+            <tbody class="text-muted">
+              <tr class="border-b border-line"><td class="p-3">年化報酬</td><td class="p-3">9.2%</td><td class="p-3">10.5%</td></tr>
+              <tr class="border-b border-line"><td class="p-3">最大回撤</td><td class="p-3">-18%</td><td class="p-3">-55%</td></tr>
+              <tr><td class="p-3">Sharpe Ratio</td><td class="p-3">0.72</td><td class="p-3">0.41</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="text-muted leading-relaxed">報酬略低，但回撤大幅降低。這就是動能策略的價值：用一點點報酬換取大幅改善的風險調整後收益。</p>
+      `,
+      lockedHint: "具體策略邏輯、參數選擇、回測績效"
+    };
+
+    const mockPurchases = [
+      { id: 1, title: "從零開始打造高效能交易系統", price: 99, date: "2024.01.12" },
+      { id: 2, title: "期權定價模型實戰指南", price: 149, date: "2024.01.08" },
+      { id: 3, title: "資金管理的數學原理", price: 79, date: "2024.01.05" },
+    ];
+
+    const mockStats = {
+      totalEarnings: 23450,
+      thisMonth: 4820,
+      totalUnlocks: 312,
+      articles: [
+        { title: "從零開始打造高效能交易系統", unlocks: 234, earnings: 23166 },
+        { title: "期權定價模型實戰指南", unlocks: 56, earnings: 8344 },
+        { title: "資金管理的數學原理", unlocks: 22, earnings: 1738 },
+      ]
+    };
+
+    // Components
+    function Navigation({ currentView, setCurrentView, userType, setUserType }) {
+      return (
+        <nav className="border-b border-line bg-paper/80 backdrop-blur-sm sticky top-0 z-50">
+          <div className="max-w-2xl mx-auto px-4 sm:px-6">
+            <div className="flex justify-between items-center h-14">
+              <h1 className="font-serif text-xl">Fragem</h1>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => setCurrentView('reader')}
+                  className={`text-sm transition ${currentView === 'reader' ? 'text-ink' : 'text-muted hover:text-ink'}`}
+                >
+                  Read
+                </button>
+                <span className="text-line">|</span>
+                <button
+                  onClick={() => setCurrentView('creator')}
+                  className={`text-sm transition ${currentView === 'creator' ? 'text-ink' : 'text-muted hover:text-ink'}`}
+                >
+                  Create
+                </button>
+                <select
+                  value={userType}
+                  onChange={(e) => setUserType(e.target.value)}
+                  className="ml-4 text-xs text-muted bg-transparent border border-line rounded px-2 py-1"
+                >
+                  <option value="reader">Reader</option>
+                  <option value="creator">Creator</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </nav>
+      );
+    }
+
+    function LockedContentBlock({ hint, price, onUnlock, isUnlocked, lockedContent }) {
+      if (isUnlocked) {
+        return (
+          <div className="my-12 animate-in">
+            <div className="flex items-center gap-2 text-muted text-sm mb-6">
+              <span>Unlocked</span>
+            </div>
+            <div
+              className="prose prose-gray max-w-none"
+              dangerouslySetInnerHTML={{ __html: lockedContent }}
+            />
+          </div>
+        );
+      }
+
+      return (
+        <div className="my-12">
+          <div className="relative">
+            {/* Blurred preview */}
+            <div className="locked-blur fade-mask text-muted leading-relaxed">
+              <p className="mb-4">這裡是完整的架構圖解，包含每個元件的技術選型與配置參數...</p>
+              <p className="mb-4">我會詳細說明為什麼選擇 Kafka 而不是 RabbitMQ...</p>
+              <p>同時分享三個我踩過的重大錯誤...</p>
+            </div>
+
+            {/* Overlay */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <div className="text-center px-4">
+                <p className="text-muted text-sm mb-4">{hint}</p>
+                <p className="font-serif text-3xl mb-6">NT${price}</p>
+                <button
+                  onClick={onUnlock}
+                  className="px-8 py-3 bg-ink text-paper text-sm font-medium rounded hover:bg-ink/90 transition"
+                >
+                  Unlock
+                </button>
+                <p className="text-xs text-muted mt-4">永久解鎖</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function ArticlePage() {
+      const [isUnlocked, setIsUnlocked] = useState(false);
+      const [showPaymentModal, setShowPaymentModal] = useState(false);
+
+      const handleUnlock = () => {
+        setShowPaymentModal(true);
+      };
+
+      const confirmPayment = () => {
+        setShowPaymentModal(false);
+        setIsUnlocked(true);
+      };
+
+      return (
+        <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8 sm:py-16">
+          <article>
+            {/* Header */}
+            <header className="mb-12">
+              <p className="text-muted text-sm mb-4">{mockArticle.createdAt}</p>
+              <h1 className="font-serif text-3xl sm:text-4xl leading-tight mb-2">{mockArticle.title}</h1>
+              <p className="text-muted text-lg">{mockArticle.subtitle}</p>
+              <div className="flex items-center gap-4 mt-8 pt-8 border-t border-line">
+                <div className="w-10 h-10 rounded-full bg-line flex items-center justify-center">
+                  <span className="text-sm font-medium">A</span>
+                </div>
+                <div>
+                  <p className="font-medium">{mockArticle.author.name}</p>
+                  <p className="text-sm text-muted">{mockArticle.author.bio}</p>
+                </div>
+                <p className="ml-auto text-sm text-muted">{mockArticle.unlockCount} unlocks</p>
+              </div>
+            </header>
+
+            {/* Public Content */}
+            <div
+              className="prose prose-gray max-w-none"
+              dangerouslySetInnerHTML={{ __html: mockArticle.publicContent }}
+            />
+
+            {/* Locked Content Block */}
+            <LockedContentBlock
+              hint={mockArticle.lockedHint}
+              price={mockArticle.price}
+              onUnlock={handleUnlock}
+              isUnlocked={isUnlocked}
+              lockedContent={mockArticle.lockedContent}
+            />
+
+            {/* Ending */}
+            <div className="mt-12 pt-8 border-t border-line">
+              <h2 className="font-serif text-2xl mb-4">結語</h2>
+              <p className="text-muted leading-relaxed">架構設計沒有銀彈，但有一些經過驗證的原則可以遵循。希望這篇文章能給你一些啟發。</p>
+            </div>
+          </article>
+
+          {/* Payment Modal */}
+          {showPaymentModal && (
+            <div className="fixed inset-0 bg-ink/20 backdrop-blur-sm flex items-end sm:items-center justify-center z-50 p-4">
+              <div className="bg-paper rounded-t-2xl sm:rounded-2xl p-6 sm:p-8 w-full max-w-sm animate-in">
+                <h3 className="font-serif text-xl mb-6">確認解鎖</h3>
+                <p className="text-muted text-sm mb-2">文章</p>
+                <p className="font-medium mb-6">{mockArticle.title}</p>
+                <div className="flex justify-between items-center mb-8">
+                  <span className="text-muted">金額</span>
+                  <span className="font-serif text-2xl">NT${mockArticle.price}</span>
+                </div>
+                <button
+                  onClick={confirmPayment}
+                  className="w-full py-3 bg-ink text-paper rounded font-medium hover:bg-ink/90 transition mb-3"
+                >
+                  確認付款
+                </button>
+                <button
+                  onClick={() => setShowPaymentModal(false)}
+                  className="w-full py-3 text-muted text-sm hover:text-ink transition"
+                >
+                  取消
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function PurchaseHistory() {
+      return (
+        <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8 sm:py-16">
+          <h2 className="font-serif text-2xl mb-8">已解鎖</h2>
+          <div className="divide-y divide-line">
+            {mockPurchases.map(purchase => (
+              <div key={purchase.id} className="py-4 flex items-center justify-between">
+                <div>
+                  <p className="font-medium">{purchase.title}</p>
+                  <p className="text-sm text-muted">{purchase.date}</p>
+                </div>
+                <span className="text-sm text-muted">NT${purchase.price}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    function CreatorEditor() {
+      const [blocks, setBlocks] = useState([
+        { type: 'public', content: '這是公開的內容...' },
+        { type: 'locked', content: '這是付費內容...', hint: '核心技術細節' },
+        { type: 'public', content: '文章結尾...' },
+      ]);
+
+      return (
+        <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8 sm:py-16">
+          <div className="flex items-center justify-between mb-8">
+            <h2 className="font-serif text-2xl">撰寫</h2>
+            <button className="px-4 py-2 bg-ink text-paper text-sm rounded hover:bg-ink/90 transition">
+              發布
+            </button>
+          </div>
+
+          <div className="mb-8">
+            <input
+              type="text"
+              placeholder="標題"
+              className="w-full font-serif text-2xl bg-transparent border-0 border-b border-line pb-4 focus:outline-none focus:border-ink transition"
+            />
+          </div>
+
+          <div className="flex items-center gap-4 mb-8 pb-8 border-b border-line">
+            <label className="text-sm text-muted">解鎖價格</label>
+            <div className="flex items-center gap-1">
+              <span className="text-muted">NT$</span>
+              <input
+                type="number"
+                defaultValue="99"
+                className="w-20 bg-transparent border border-line rounded px-2 py-1 text-sm focus:outline-none focus:border-ink"
+              />
+            </div>
+          </div>
+
+          {/* Block Editor */}
+          <div className="space-y-4">
+            {blocks.map((block, index) => (
+              <div
+                key={index}
+                className={`border rounded p-4 ${block.type === 'locked' ? 'border-ink bg-paper' : 'border-line'}`}
+              >
+                <div className="flex items-center justify-between mb-3">
+                  <span className={`text-xs font-medium ${block.type === 'locked' ? 'text-ink' : 'text-muted'}`}>
+                    {block.type === 'locked' ? 'LOCKED' : 'PUBLIC'}
+                  </span>
+                  <button
+                    className="text-xs text-muted hover:text-ink transition"
+                    onClick={() => {
+                      const newBlocks = [...blocks];
+                      newBlocks[index].type = block.type === 'locked' ? 'public' : 'locked';
+                      setBlocks(newBlocks);
+                    }}
+                  >
+                    {block.type === 'locked' ? 'Set Public' : 'Set Locked'}
+                  </button>
+                </div>
+                <textarea
+                  className="w-full bg-transparent border border-line rounded p-3 text-sm min-h-[100px] resize-y focus:outline-none focus:border-ink transition"
+                  value={block.content}
+                  onChange={(e) => {
+                    const newBlocks = [...blocks];
+                    newBlocks[index].content = e.target.value;
+                    setBlocks(newBlocks);
+                  }}
+                />
+                {block.type === 'locked' && (
+                  <input
+                    type="text"
+                    className="w-full mt-3 bg-transparent border border-line rounded px-3 py-2 text-sm focus:outline-none focus:border-ink transition"
+                    value={block.hint || ''}
+                    onChange={(e) => {
+                      const newBlocks = [...blocks];
+                      newBlocks[index].hint = e.target.value;
+                      setBlocks(newBlocks);
+                    }}
+                    placeholder="提示文字"
+                  />
+                )}
+              </div>
+            ))}
+
+            <button
+              className="w-full py-3 border border-dashed border-line rounded text-muted text-sm hover:border-ink hover:text-ink transition"
+              onClick={() => setBlocks([...blocks, { type: 'public', content: '' }])}
+            >
+              + 新增段落
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    function CreatorDashboard() {
+      return (
+        <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8 sm:py-16">
+          <h2 className="font-serif text-2xl mb-8">數據</h2>
+
+          {/* Stats */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+            <div className="border border-line rounded p-4">
+              <p className="text-sm text-muted mb-1">總收入</p>
+              <p className="font-serif text-2xl">NT${mockStats.totalEarnings.toLocaleString()}</p>
+            </div>
+            <div className="border border-line rounded p-4">
+              <p className="text-sm text-muted mb-1">本月</p>
+              <p className="font-serif text-2xl">NT${mockStats.thisMonth.toLocaleString()}</p>
+            </div>
+            <div className="border border-line rounded p-4">
+              <p className="text-sm text-muted mb-1">解鎖次數</p>
+              <p className="font-serif text-2xl">{mockStats.totalUnlocks}</p>
+            </div>
+          </div>
+
+          {/* Withdraw */}
+          <div className="bg-ink text-paper rounded p-6 mb-8">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <p className="text-paper/60 text-sm mb-1">可提領</p>
+                <p className="font-serif text-2xl">NT${(mockStats.totalEarnings * 0.85).toLocaleString()}</p>
+                <p className="text-paper/60 text-xs mt-1">手續費 15%</p>
+              </div>
+              <button className="px-6 py-2 bg-paper text-ink rounded text-sm font-medium hover:bg-paper/90 transition">
+                提領
+              </button>
+            </div>
+          </div>
+
+          {/* Articles */}
+          <h3 className="font-medium mb-4">文章統計</h3>
+          <div className="divide-y divide-line border border-line rounded">
+            {mockStats.articles.map((article, index) => (
+              <div key={index} className="p-4 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                <p className="flex-1 font-medium text-sm">{article.title}</p>
+                <div className="flex items-center gap-4 text-sm text-muted">
+                  <span>{article.unlocks} unlocks</span>
+                  <span>NT${article.earnings.toLocaleString()}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    function CreatorView() {
+      const [tab, setTab] = useState('dashboard');
+
+      return (
+        <div>
+          <div className="border-b border-line">
+            <div className="max-w-2xl mx-auto px-4 sm:px-6">
+              <div className="flex gap-6">
+                <button
+                  onClick={() => setTab('dashboard')}
+                  className={`py-4 text-sm border-b-2 transition ${
+                    tab === 'dashboard' ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'
+                  }`}
+                >
+                  Dashboard
+                </button>
+                <button
+                  onClick={() => setTab('editor')}
+                  className={`py-4 text-sm border-b-2 transition ${
+                    tab === 'editor' ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'
+                  }`}
+                >
+                  Write
+                </button>
+              </div>
+            </div>
+          </div>
+          {tab === 'dashboard' ? <CreatorDashboard /> : <CreatorEditor />}
+        </div>
+      );
+    }
+
+    function ReaderView() {
+      const [tab, setTab] = useState('article');
+
+      return (
+        <div>
+          <div className="border-b border-line">
+            <div className="max-w-2xl mx-auto px-4 sm:px-6">
+              <div className="flex gap-6">
+                <button
+                  onClick={() => setTab('article')}
+                  className={`py-4 text-sm border-b-2 transition ${
+                    tab === 'article' ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'
+                  }`}
+                >
+                  Article
+                </button>
+                <button
+                  onClick={() => setTab('purchases')}
+                  className={`py-4 text-sm border-b-2 transition ${
+                    tab === 'purchases' ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'
+                  }`}
+                >
+                  Unlocked
+                </button>
+              </div>
+            </div>
+          </div>
+          {tab === 'article' ? <ArticlePage /> : <PurchaseHistory />}
+        </div>
+      );
+    }
+
+    function App() {
+      const [currentView, setCurrentView] = useState('reader');
+      const [userType, setUserType] = useState('reader');
+
+      return (
+        <div className="min-h-screen">
+          <Navigation
+            currentView={currentView}
+            setCurrentView={setCurrentView}
+            userType={userType}
+            setUserType={setUserType}
+          />
+          {currentView === 'reader' ? (
+            <ReaderView />
+          ) : (
+            <CreatorView />
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
